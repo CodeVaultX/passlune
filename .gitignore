@@ -58,6 +58,9 @@ extension/**/node_modules/
 extension/keys/
 *.apk
 extension/dist/
+broker/.wrangler/
+broker/.dev.vars
+broker/node_modules/
 
 # Design previews rendered by test/screens_preview_test.dart
 test/preview/

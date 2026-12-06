@@ -1,0 +1,16 @@
+name = "passlune-oauth"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# Fill these in after creating your "Web application" OAuth client and reading
+# the extension's redirect address (see ../GOOGLE_SETUP.md).
+#
+# GOOGLE_CLIENT_SECRET is a secret, not a var:
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET
+#
+[vars]
+GOOGLE_CLIENT_ID = "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
+ALLOWED_REDIRECTS = "https://YOUR_FIREFOX_REDIRECT.extensions.allizom.org/,https://YOUR_EDGE_ID.chromiumapp.org/"
+ALLOWED_ORIGINS = "chrome-extension://YOUR_EDGE_ID"

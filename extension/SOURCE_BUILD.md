@@ -10,6 +10,16 @@ transpiler, minifier veya kod üreteci kullanılmamıştır. Bu dosyalar
 zaten yayınlanan sürümle birebir aynıdır — ekstra bir build adımı
 gerektirmez.
 
+## Google girişi ve OAuth aktarıcısı
+
+Bu pakette OAuth istemci sırrı (`client_secret`) yoktur. Google, "Web
+application" tipi istemcilerde token takası için sır istediğinden Firefox ve
+Edge sürümleri `lib/config.js` içindeki `brokerUrl` adresine istek atar.
+Sırrı tutan ve Google isteğine ekleyen küçük, durum saklamayan aktarıcı
+resmi build'lerde ayrı tutulur ve eklenti paketine dahil değildir. Aktarıcı
+yalnızca `authorization_code` ve `refresh_token` takasını yapar; kasa verisi
+oradan geçmez, aktarıcı işlediği kodu ya da jetonu saklamaz ve loglamaz.
+
 ## Tek istisna: lib/argon2.umd.min.js
 
 Bu dosya, açık kaynaklı **hash-wasm** npm paketinin (MIT lisanslı,

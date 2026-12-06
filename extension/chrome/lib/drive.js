@@ -8,9 +8,10 @@
 // not supported on Microsoft Edge") even though it's otherwise Chromium.
 // When that's detected, this switches — once, and remembered for the rest
 // of the session — to chrome.identity.launchWebAuthFlow with PKCE against
-// the same "Web client 1" OAuth client the Firefox build uses, which Edge
-// does support.
-import { webClientId, webClientSecret } from './config.js';
+// the same "Web application" OAuth client the Firefox build uses, which Edge
+// does support. The client secret is not in this package: config.js points at
+// the relay in ../../broker, which adds it at the token exchange.
+import { webClientId, brokerUrl } from './config.js';
 import { kvGet, kvSet, kvDelete } from './kv.js';
 
 const FILE_NAME = 'vault.kasa';
@@ -98,12 +99,10 @@ async function accessTokenFallback() {
   if (cachedAccess && Date.now() < cachedExpiry) return cachedAccess;
   const refreshToken = await getRefreshToken();
   if (!refreshToken) throw new Error(t('Google hesabı bağlı değil.', 'No Google account is connected.'));
-  const res = await request('https://oauth2.googleapis.com/token', {
+  const res = await request(`${brokerUrl}/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: webClientId,
-      client_secret: webClientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
     }),
@@ -150,13 +149,11 @@ async function signInFallback() {
   const code = q.get('code');
   if (!code) throw new Error(q.get('error') || t('Google girişi iptal edildi.', 'The Google sign-in was cancelled.'));
 
-  const tRes = await request('https://oauth2.googleapis.com/token', {
+  const tRes = await request(`${brokerUrl}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       code,
-      client_id: webClientId,
-      client_secret: webClientSecret,
       redirect_uri: redirect,
       grant_type: 'authorization_code',
       code_verifier: verifier,

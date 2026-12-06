@@ -4,6 +4,8 @@
 
 The official Passlune builds sign in to Google with clients of our Google Cloud project. Those are not in this repository, so a build from source starts without Google:
 
+Passlune 1.0.5 and newer use a small OAuth relay, so the extension never contains a Web client secret. Builds from 1.0.4 and older embedded one; do not publish those.
+
 - **Android and Windows app:** everything works (vault, autofill, encrypted backups, folder sync) except "Sync with Google Drive", which stays hidden.
 - **Browser extensions:** they keep the vault only on Google Drive, so they need the steps below.
 
@@ -32,11 +34,11 @@ Why step 6: while the app is "Testing", only the test users you add can sign in,
 |---|---|---|
 | Android app | **Android** and **Web application** | Web client ID → `lib/config.dart` (`googleWebClientId`) |
 | Windows app | **Desktop app** | `lib/config.dart` (`googleDesktopClientId`, `googleDesktopClientSecret`) |
-| Firefox extension | **Web application** | `extension/firefox/lib/config.js` |
-| Edge extension | **Web application** | `extension/chrome/lib/config.js` |
+| Firefox extension | **Web application** + relay | Web client ID + relay URL → `extension/firefox/lib/config.js` |
+| Edge extension | **Web application** + relay | Web client ID + relay URL → `extension/chrome/lib/config.js` |
 | Chrome extension | **Chrome Extension** | `extension/chrome/manifest.json` (`oauth2.client_id`) |
 
-One Web application client serves Android, Firefox and Edge together.
+One Web application client serves Android, Firefox and Edge together. Firefox and Edge also need the small relay in section 4.1, because the extension itself must not contain the client secret.
 
 Clients are created under menu (☰) → **Google Auth Platform** → **Clients** → **Create client**.
 
@@ -44,6 +46,30 @@ Clients are created under menu (☰) → **Google Auth Platform** → **Clients*
 
 1. **Create client** → Application type **Web application** → any name → **Create**. Leave "Authorized redirect URIs" empty for now (Firefox and Edge add theirs in steps 7 and 8).
 2. Copy the **Client ID** and the **Client secret** shown in the dialog. You can open the client later to see them again.
+3. The **Client secret** is only for the relay in section 4.1. Never put it in `extension/*/lib/config.js` or any extension package; that is exactly what Google flags.
+
+### 4.1 Deploy the OAuth relay (Firefox and Edge)
+
+The relay is the small Cloudflare Worker in `broker/`. It keeps the client secret on the server and forwards only the token exchange. It stores nothing and logs nothing.
+
+1. Install Node.js 18+ and run the commands from the `broker/` folder:
+   ```bash
+   cd broker
+   npx wrangler login
+   ```
+2. Edit `broker/wrangler.toml`:
+   - `GOOGLE_CLIENT_ID` = your **Web application** client ID.
+   - `ALLOWED_REDIRECTS` = the exact redirect address(es) from steps 7 and 8 (comma-separated). You can add them after you read them from the popup.
+   - `ALLOWED_ORIGINS` = your Edge origin, for example `chrome-extension://abcdefghijklmnop`. Firefox `moz-extension://` origins are accepted automatically.
+3. Put the client secret in the Worker (never in a file):
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+4. Deploy and copy the printed `https://passlune-oauth.<account>.workers.dev` address:
+   ```bash
+   npx wrangler deploy
+   ```
+5. Use that address as `brokerUrl` in the extension config. After you add redirect addresses to `wrangler.toml`, run `npx wrangler deploy` again.
 
 ## 5. Android
 
@@ -67,20 +93,20 @@ Nothing else is needed: the app signs in through your browser and catches the an
 ## 7. Firefox
 
 1. If you will publish the add-on yourself, change `"id": "passlune@passlune.app"` in `extension/firefox/manifest.json` to your own (for example `passwords@yourname.example`). The sign-in address below depends on it.
-2. In `extension/firefox/lib/config.js` set `webClientId` and `webClientSecret` to the **Web application** client values from step 4.
+2. In `extension/firefox/lib/config.js` set `webClientId` to the **Web application** client ID from step 4 and `brokerUrl` to the relay address from step 4.1. Do **not** add a client secret to this file.
 3. In Firefox open `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → choose `extension/firefox/manifest.json`.
 4. Click the Passlune toolbar button → **Show this browser's redirect address** and copy it. It looks like `https://0123456789abcdef.extensions.allizom.org/`.
-5. In Google Cloud open your **Web application** client → **Authorized redirect URIs** → **Add URI** → paste → **Save**. Give it a few minutes.
+5. In Google Cloud open your **Web application** client → **Authorized redirect URIs** → **Add URI** → paste → **Save**. Also add the same URI to `ALLOWED_REDIRECTS` in `broker/wrangler.toml` and run `npx wrangler deploy` again. Give it a few minutes.
 6. Back in the Passlune popup: **Connect with Google**.
 
 A temporary add-on disappears when Firefox restarts. To keep it, sign it as an unlisted add-on on addons.mozilla.org (free).
 
 ## 8. Edge
 
-1. In `extension/chrome/lib/config.js` set `webClientId` and `webClientSecret` to the **Web application** client values from step 4.
+1. In `extension/chrome/lib/config.js` set `webClientId` to the **Web application** client ID from step 4 and `brokerUrl` to the relay address from step 4.1. Do **not** add a client secret to this file.
 2. Open `edge://extensions` → turn on **Developer mode** → **Load unpacked** → choose the `extension/chrome` folder.
 3. Passlune toolbar button → **Show this browser's redirect address**, copy it (`https://<extension id>.chromiumapp.org/`).
-4. Add it to the **Web application** client's **Authorized redirect URIs** in Google Cloud and **Save**.
+4. Add it to the **Web application** client's **Authorized redirect URIs** in Google Cloud and **Save**. Also add it to `ALLOWED_REDIRECTS` in `broker/wrangler.toml`, set `ALLOWED_ORIGINS` to `chrome-extension://<extension id>`, and run `npx wrangler deploy` again.
 5. Passlune popup → **Connect with Google**.
 
 The extension keeps the same ID as long as its folder stays in the same place. If you move the folder, add the new address too.
@@ -106,7 +132,10 @@ Same as Edge: keep the folder where it is, or the ID changes.
 | Message | Cause and fix |
 |---|---|
 | `redirect_uri_mismatch` | The extension's redirect address isn't in the Web application client yet (steps 7 and 8), or it was added minutes ago: wait and retry. |
-| `invalid_client` | The client ID or secret in the config file is wrong, or belongs to another client type. |
+| `redirect_uri is not registered` | Add the same address to `ALLOWED_REDIRECTS` in `broker/wrangler.toml` and run `npx wrangler deploy` again. |
+| `invalid_client` | The relay's `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` is wrong, or belongs to another client type. |
+| `forbidden_origin` | The browser origin is not in `ALLOWED_ORIGINS` in the relay. |
+| `not_configured` | The relay is missing `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, or `ALLOWED_REDIRECTS`. |
 | `access_denied` / "has not completed the Google verification process" | The app is still in **Testing** (step 2.6), or your account isn't a test user. |
 | Android: sign-in window closes at once, nothing happens | The Android client's package name or SHA-1 doesn't match the build you installed (step 5), or `googleWebClientId` is empty. |
 | Firefox/Edge ask to connect again after 7 days | The app is still in **Testing** (step 2.6). |
@@ -119,6 +148,8 @@ Every user signs in with their own Google account. The vault goes to that accoun
 ## Türkçe
 
 Resmi Passlune sürümleri Google'a, bizim Google Cloud projemizin istemcileriyle bağlanır. Bunlar bu depoda yoktur, bu yüzden kaynaktan derlenen bir sürüm Google olmadan başlar:
+
+Passlune 1.0.5 ve sonrası, eklentide Web istemci sırrı taşımamak için küçük bir OAuth aktarıcısı kullanır. 1.0.4 ve öncesi sürümler sır gömüyordu; onları yayınlamayın.
 
 - **Android ve Windows uygulaması:** "Google Drive ile senkronize et" dışında her şey çalışır (kasa, otomatik doldurma, şifreli yedek, klasör senkronu). O düğme gizli kalır.
 - **Tarayıcı eklentileri:** kasayı yalnızca Google Drive'da tuttukları için aşağıdaki adımlar gerekir.
@@ -148,11 +179,11 @@ Resmi Passlune sürümleri Google'a, bizim Google Cloud projemizin istemcileriyl
 |---|---|---|
 | Android uygulaması | **Android** ve **Web application** | Web client ID → `lib/config.dart` (`googleWebClientId`) |
 | Windows uygulaması | **Desktop app** | `lib/config.dart` (`googleDesktopClientId`, `googleDesktopClientSecret`) |
-| Firefox eklentisi | **Web application** | `extension/firefox/lib/config.js` |
-| Edge eklentisi | **Web application** | `extension/chrome/lib/config.js` |
+| Firefox eklentisi | **Web application** + relay | Web client ID + relay URL → `extension/firefox/lib/config.js` |
+| Edge eklentisi | **Web application** + relay | Web client ID + relay URL → `extension/chrome/lib/config.js` |
 | Chrome eklentisi | **Chrome Extension** | `extension/chrome/manifest.json` (`oauth2.client_id`) |
 
-Tek bir Web application istemcisi Android, Firefox ve Edge için birlikte kullanılır.
+Tek bir Web application istemcisi Android, Firefox ve Edge için birlikte kullanılır. Firefox ve Edge ayrıca 4.1. bölümdeki küçük relay'e ihtiyaç duyar; çünkü istemci sırrı eklentinin içinde olmamalıdır.
 
 İstemciler menü (☰) → **Google Auth Platform** → **Clients** → **Create client** ile oluşturulur.
 
@@ -160,6 +191,30 @@ Tek bir Web application istemcisi Android, Firefox ve Edge için birlikte kullan
 
 1. **Create client** → Application type **Web application** → bir ad → **Create**. "Authorized redirect URIs" şimdilik boş kalsın (Firefox ve Edge kendi adreslerini 7. ve 8. adımda ekler).
 2. Pencerede görünen **Client ID** ve **Client secret** değerlerini kopyalayın. Sonradan istemciyi açıp yeniden görebilirsiniz.
+3. **Client secret** yalnızca 4.1. bölümdeki relay içindir. `extension/*/lib/config.js` dosyasına veya herhangi bir eklenti paketine **asla** koymayın; Google'ın uyarıya yol açtığı şey tam olarak budur.
+
+### 4.1 OAuth relay'ini kurun (Firefox ve Edge)
+
+Relay, `broker/` klasöründeki küçük Cloudflare Worker'dır. İstemci sırrını sunucuda tutar ve yalnızca token takasını iletir. Hiçbir şey saklamaz, log tutmaz.
+
+1. Node.js 18+ kurun ve `broker/` klasöründe şu komutları çalıştırın:
+   ```bash
+   cd broker
+   npx wrangler login
+   ```
+2. `broker/wrangler.toml` dosyasını düzenleyin:
+   - `GOOGLE_CLIENT_ID` = **Web application** istemcinizin Client ID'si.
+   - `ALLOWED_REDIRECTS` = 7. ve 8. adımdaki tam yönlendirme adresleri (virgülle ayrılmış). Adresleri popup'tan okuduktan sonra da ekleyebilirsiniz.
+   - `ALLOWED_ORIGINS` = Edge origin'iniz, örneğin `chrome-extension://abcdefghijklmnop`. Firefox `moz-extension://` origin'leri otomatik kabul edilir.
+3. İstemci sırrını Worker'a girin (dosyaya yazmayın):
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+4. Deploy edin ve yazdırılan `https://passlune-oauth.<hesap>.workers.dev` adresini kopyalayın:
+   ```bash
+   npx wrangler deploy
+   ```
+5. Bu adresi eklenti yapılandırmasında `brokerUrl` olarak kullanın. `wrangler.toml` içine yönlendirme adresi ekledikçe `npx wrangler deploy` komutunu tekrar çalıştırın.
 
 ### 5. Android
 
@@ -183,20 +238,20 @@ Başka bir şey gerekmez: uygulama tarayıcınız üzerinden giriş yapar ve cev
 ### 7. Firefox
 
 1. Eklentiyi kendiniz yayınlayacaksanız `extension/firefox/manifest.json` içindeki `"id": "passlune@passlune.app"` değerini kendinize ait bir kimlikle değiştirin (örneğin `sifreler@adiniz.example`). Aşağıdaki giriş adresi bu kimliğe bağlıdır.
-2. `extension/firefox/lib/config.js` içinde `webClientId` ve `webClientSecret` değerlerine 4. adımdaki **Web application** istemcisinin değerlerini yazın.
+2. `extension/firefox/lib/config.js` içinde `webClientId` değerine 4. adımdaki **Web application** istemcisinin Client ID'sini, `brokerUrl` değerine 4.1. adımdaki relay adresini yazın. Bu dosyaya client secret **eklemeyin**.
 3. Firefox'ta `about:debugging#/runtime/this-firefox` → **Geçici Eklenti Yükle…** → `extension/firefox/manifest.json` dosyasını seçin.
 4. Araç çubuğundaki Passlune düğmesine basın → **Bu tarayıcının yönlendirme adresini göster** ve adresi kopyalayın. `https://0123456789abcdef.extensions.allizom.org/` gibi görünür.
-5. Google Cloud'da **Web application** istemcinizi açın → **Authorized redirect URIs** → **Add URI** → yapıştırın → **Save**. Birkaç dakika bekleyin.
+5. Google Cloud'da **Web application** istemcinizi açın → **Authorized redirect URIs** → **Add URI** → yapıştırın → **Save**. Aynı adresi `broker/wrangler.toml` içindeki `ALLOWED_REDIRECTS` listesine de ekleyip `npx wrangler deploy` komutunu tekrar çalıştırın. Birkaç dakika bekleyin.
 6. Passlune penceresinde **Google ile bağlan**.
 
 Geçici eklenti Firefox yeniden başlayınca kaybolur. Kalıcı olması için addons.mozilla.org'da liste dışı (unlisted) olarak ücretsiz imzalatabilirsiniz.
 
 ### 8. Edge
 
-1. `extension/chrome/lib/config.js` içinde `webClientId` ve `webClientSecret` değerlerine 4. adımdaki **Web application** istemcisinin değerlerini yazın.
+1. `extension/chrome/lib/config.js` içinde `webClientId` değerine 4. adımdaki **Web application** istemcisinin Client ID'sini, `brokerUrl` değerine 4.1. adımdaki relay adresini yazın. Bu dosyaya client secret **eklemeyin**.
 2. `edge://extensions` açın → **Geliştirici modu**'nu açın → **Paketlenmemiş öğe yükle** → `extension/chrome` klasörünü seçin.
 3. Passlune düğmesi → **Bu tarayıcının yönlendirme adresini göster**, adresi kopyalayın (`https://<eklenti kimliği>.chromiumapp.org/`).
-4. Google Cloud'da **Web application** istemcisinin **Authorized redirect URIs** listesine ekleyip **Save** deyin.
+4. Google Cloud'da **Web application** istemcisinin **Authorized redirect URIs** listesine ekleyip **Save** deyin. Aynı adresi `broker/wrangler.toml` içindeki `ALLOWED_REDIRECTS` listesine, `ALLOWED_ORIGINS` değerine de `chrome-extension://<eklenti kimliği>` yazıp `npx wrangler deploy` komutunu tekrar çalıştırın.
 5. Passlune penceresinde **Google ile bağlan**.
 
 Klasör aynı yerde kaldıkça eklentinin kimliği değişmez. Klasörü taşırsanız yeni adresi de ekleyin.
@@ -222,7 +277,10 @@ Edge'deki gibi: klasörü yerinde tutun, yoksa kimlik değişir.
 | Mesaj | Neden ve çözüm |
 |---|---|
 | `redirect_uri_mismatch` | Eklentinin yönlendirme adresi Web application istemcisine henüz eklenmemiş (7. ve 8. adım) ya da birkaç dakika önce eklendi: bekleyip tekrar deneyin. |
-| `invalid_client` | Yapılandırma dosyasındaki Client ID ya da secret yanlış veya başka türde bir istemciye ait. |
+| `redirect_uri is not registered` | Aynı adresi `broker/wrangler.toml` içindeki `ALLOWED_REDIRECTS` listesine ekleyip `npx wrangler deploy` komutunu tekrar çalıştırın. |
+| `invalid_client` | Relay'in `GOOGLE_CLIENT_ID` ya da `GOOGLE_CLIENT_SECRET` değeri yanlış veya başka türde bir istemciye ait. |
+| `forbidden_origin` | Tarayıcı origin'i relay'in `ALLOWED_ORIGINS` listesinde değil. |
+| `not_configured` | Relay'de `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ya da `ALLOWED_REDIRECTS` eksik. |
 | `access_denied` / "Google doğrulama sürecini tamamlamadı" | Uygulama hâlâ **Testing** durumunda (2.6. adım) ya da hesabınız test kullanıcısı değil. |
 | Android: giriş penceresi hemen kapanıyor, bir şey olmuyor | Android istemcisinin paket adı ya da SHA-1'i kurduğunuz build'le eşleşmiyor (5. adım) ya da `googleWebClientId` boş. |
 | Firefox/Edge 7 gün sonra yeniden bağlanmak istiyor | Uygulama hâlâ **Testing** durumunda (2.6. adım). |

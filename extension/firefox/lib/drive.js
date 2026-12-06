@@ -8,8 +8,10 @@
 // extensions.allizom.org/ — the same on every install of this add-on id).
 // It has to be registered once, by hand, as an authorized redirect URI on
 // the "Web client 1" OAuth client in Google Cloud Console; the popup's
-// "yönlendirme adresini göster" button prints it.
-import { webClientId, webClientSecret } from './config.js';
+// "yönlendirme adresini göster" button prints it. The client secret is not in
+// this package: config.js points at the relay in ../../broker, which adds it
+// at the token exchange and is the only place it is kept.
+import { webClientId, brokerUrl } from './config.js';
 import { kvGet, kvSet, kvDelete } from './kv.js';
 
 const FILE_NAME = 'vault.kasa';
@@ -64,12 +66,10 @@ async function accessToken() {
   if (cachedAccess && Date.now() < cachedExpiry) return cachedAccess;
   const refreshToken = await getRefreshToken();
   if (!refreshToken) throw new Error(t('Google hesabı bağlı değil.', 'No Google account is connected.'));
-  const res = await request('https://oauth2.googleapis.com/token', {
+  const res = await request(`${brokerUrl}/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: webClientId,
-      client_secret: webClientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
     }),
@@ -150,13 +150,11 @@ export async function signIn() {
   const code = q.get('code');
   if (!code) throw new Error(q.get('error') || t('Google girişi iptal edildi.', 'The Google sign-in was cancelled.'));
 
-  const tRes = await request('https://oauth2.googleapis.com/token', {
+  const tRes = await request(`${brokerUrl}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       code,
-      client_id: webClientId,
-      client_secret: webClientSecret,
       redirect_uri: redirect,
       grant_type: 'authorization_code',
       code_verifier: verifier,

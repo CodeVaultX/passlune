@@ -43,7 +43,7 @@ Please e-mail **passlune.app@gmail.com** with the details and, if you can, the s
 - The Argon2id settings are OWASP's recommended minimum. They are not stored in the file, so raising them will need a new file version.
 - While the vault is open, the decrypted entries are in the app's memory. Malware on an unlocked device, a rooted phone or someone with your unlocked device can read what you can.
 - If you forget the master password, the vault cannot be recovered. There is no reset and no backdoor.
-- The Google OAuth client IDs (and for Windows and the Firefox/Edge sign-in, the client "secrets") inside the official apps are not secret; Google treats them as public for installed apps. They identify the app, not you, and give access to nothing without your own Google sign-in.
+- The Google OAuth client IDs inside the official apps are public: they identify the app, not you, and give access to nothing without your own Google sign-in. The Windows Desktop client secret is public by Google's design for installed apps. The Firefox/Edge Web client secret is not in the extensions; it is held by the small stateless relay described in the privacy policy.
 - Builds from this source don't include those Google clients; see [GOOGLE_SETUP.md](GOOGLE_SETUP.md).
 
 ---
@@ -71,4 +71,4 @@ Ayrıntıları ve mümkünse nasıl tekrarlanacağını **passlune.app@gmail.com
 - Argon2id ayarları OWASP'ın önerdiği en alt düzeydedir ve dosyada saklanmaz; artırmak yeni bir dosya sürümü gerektirir.
 - Kasa açıkken çözülmüş kayıtlar uygulamanın belleğindedir. Kilidi açık bir cihazdaki zararlı yazılım, root'lu bir telefon ya da cihazınızı kilitsiz ele geçiren biri sizin gördüğünüzü görebilir.
 - Ana şifreyi unutursanız kasa kurtarılamaz; sıfırlama ya da arka kapı yoktur.
-- Resmi uygulamaların içindeki Google istemci kimlikleri (ve Windows ile Firefox/Edge girişindeki istemci "secret"ları) gizli değildir; Google bunları kurulan uygulamalar için herkese açık sayar. Uygulamayı tanımlarlar, sizi değil; sizin Google girişiniz olmadan hiçbir şeye erişim vermezler.
+- Resmi uygulamaların içindeki Google istemci kimlikleri herkese açıktır: uygulamayı tanımlarlar, sizi değil; sizin Google girişiniz olmadan hiçbir şeye erişim vermezler. Windows Desktop istemci sırrı, Google'ın kurulan uygulamalar için kabul ettiği şekilde herkese açıktır. Firefox/Edge Web istemci sırrı eklentilerin içinde değildir; gizlilik politikasında anlatılan küçük, durum saklamayan aktarıcıda tutulur.
