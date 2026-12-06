@@ -4,10 +4,10 @@
 
 The official Passlune builds sign in to Google with clients of our Google Cloud project. Those are not in this repository, so a build from source starts without Google:
 
-Passlune 1.0.5 and newer use a small OAuth relay, so the extension never contains a Web client secret. Builds from 1.0.4 and older embedded one; do not publish those.
-
 - **Android and Windows app:** everything works (vault, autofill, encrypted backups, folder sync) except "Sync with Google Drive", which stays hidden.
 - **Browser extensions:** they keep the vault only on Google Drive, so they need the steps below.
+
+Passlune 1.0.5 and newer use a small OAuth relay, so the extension never contains a Web client secret. Builds from 1.0.4 and older embedded one; do not publish those.
 
 It is free and takes about 20 minutes. You only need the parts for the platforms you use.
 
