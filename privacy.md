@@ -1,6 +1,6 @@
 # Passlune — Privacy Policy
 
-*Last updated: October 25, 2026*
+*Last updated: December 6, 2026*
 
 [Türkçe](#türkçe)
 
@@ -23,7 +23,7 @@ If you choose Passlune as your autofill service, Android shows it the login fiel
 ## What we don't collect
 
 - No ads, analytics or tracking.
-- No account with us. We have no servers.
+- No account with us. The Firefox and Edge extensions use a small, stateless OAuth relay that only swaps a Google sign-in code for a token; your encrypted vault never passes through it, and it does not store or log the codes or tokens it handles.
 - Your Google account is used only to sign in to Drive sync, by Google.
 
 ## Removing your data
@@ -39,7 +39,7 @@ passlune.app@gmail.com
 
 ## Türkçe
 
-*Son güncelleme: 25 Ekim 2026*
+*Son güncelleme: 6 Aralık 2026*
 
 Passlune; Android, Windows ve tarayıcılar (Chrome, Edge, Firefox) için bir şifre yöneticisidir. Kasanızı sizden başka kimse, biz de dahil, okuyamaz.
 
@@ -60,7 +60,7 @@ Passlune'u otomatik doldurma hizmeti seçerseniz Android, kullandığınız uygu
 ### Toplamadıklarımız
 
 - Reklam, analitik ya da takip yok.
-- Bizde hesap yok, sunucumuz yok.
+- Bizde hesap yok. Firefox ve Edge eklentileri, yalnızca Google giriş kodunu jetona çeviren küçük, durum saklamayan bir OAuth aktarıcısı kullanır; şifreli kasanız oradan geçmez, aktarıcı işlediği kodu ya da jetonu saklamaz ve kaydetmez.
 - Google hesabınız yalnızca Drive senkronuna giriş için, Google tarafından kullanılır.
 
 ### Verilerinizi silmek
